@@ -2,51 +2,57 @@ package com.rayane.iwb;
 
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.component.ItemContainerContents;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
 
 public class InteractiveWorkbenchBlockEntity extends BlockEntity {
-    private final DefaultedList<ItemStack> items = DefaultedList.ofSize(9, ItemStack.EMPTY);
+    private DefaultedList<ItemStack> items = DefaultedList.ofSize(9, ItemStack.EMPTY);
 
     public InteractiveWorkbenchBlockEntity(BlockPos pos, BlockState state) {
-        super(com.rayane.iwb.ModBlockEntities.INTERACTIVE_WORKBENCH, pos, state);
+        super(ModBlockEntities.INTERACTIVE_WORKBENCH, pos, state);
     }
 
-    public DefaultedList<ItemStack> getItems() {
-        return items;
+    public ItemStack getStack(int slot) {
+        return items.get(slot);
+    }
+
+    public void setStack(int slot, ItemStack stack) {
+        items.set(slot, stack);
+        markDirty();
     }
 
     public void handleClick(PlayerEntity player, int slot) {
-        if (slot < 0 || slot >= items.size()) return;
-
         ItemStack held = player.getMainHandStack();
-        ItemStack slotStack = items.get(slot);
+        ItemStack slotStack = getStack(slot);
 
-        if (held.isEmpty() && !slotStack.isEmpty()) {
-            // Take the item from the grid
-            player.getInventory().insertStack(slotStack.copy());
-            items.set(slot, ItemStack.EMPTY);
-        } else if (!held.isEmpty() && slotStack.isEmpty()) {
-            // Place one item in the grid
-            ItemStack newStack = held.copyWithCount(1);
-            items.set(slot, newStack);
-            held.decrement(1);
-        }
-
-        markDirty();
-        if (!world.isClient) {
-            sync();
+        if (slotStack.isEmpty() && !held.isEmpty()) {
+            ItemStack newStack = held.split(1);
+            setStack(slot, newStack);
+        } else if (!slotStack.isEmpty()) {
+            player.getInventory().insertStack(slotStack);
+            setStack(slot, ItemStack.EMPTY);
         }
     }
 
-    public void sync() {
-        if (world instanceof World w && !w.isClient) {
-            w.updateListeners(pos, getCachedState(), getCachedState(), 3);
+    // ✅ 1.21.8 saving and loading system (no WrapperLookup)
+    @Override
+    protected void writeNbt(NbtCompound nbt) {
+        super.writeNbt(nbt);
+        nbt.put("Items", ItemContainerContents.fromStacks(items).toNbt());
+    }
+
+    @Override
+    public void readNbt(NbtCompound nbt) {
+        super.readNbt(nbt);
+        if (nbt.contains("Items")) {
+            items = DefaultedList.ofSize(9, ItemStack.EMPTY);
+            ItemContainerContents.readNbt(nbt.getCompound("Items"))
+                    .copyTo(items, 9);
         }
     }
 }

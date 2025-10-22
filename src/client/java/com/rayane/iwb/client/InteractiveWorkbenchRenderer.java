@@ -4,12 +4,13 @@ import com.rayane.iwb.InteractiveWorkbenchBlockEntity;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
-import net.minecraft.client.render.item.ItemDisplayContext;
 import net.minecraft.client.render.item.ItemRenderer;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 
 public class InteractiveWorkbenchRenderer implements BlockEntityRenderer<InteractiveWorkbenchBlockEntity> {
 
@@ -22,61 +23,30 @@ public class InteractiveWorkbenchRenderer implements BlockEntityRenderer<Interac
     @Override
     public void render(InteractiveWorkbenchBlockEntity entity, float tickDelta,
                        MatrixStack matrices, VertexConsumerProvider vertexConsumers,
-                       int light, int overlay) {
+                       int light, int overlay, Vec3d cameraPos) {
 
-        if (entity == null || entity.getWorld() == null) return;
+        World world = entity.getWorld();
+        if (world == null) return;
 
-        ItemStack[] grid = entity.getInventory();
-        if (grid != null) {
-            for (int i = 0; i < grid.length; i++) {
-                ItemStack stack = grid[i];
-                if (stack.isEmpty()) continue;
+        // Debug
+        // System.out.println("Rendering IWB items...");
 
-                int gx = i % 3;
-                int gz = i / 3;
-                double x = 0.25 + gx * 0.25;
-                double z = 0.25 + gz * 0.25;
-                double y = 1.01;
+        // Render all 9 grid items
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = entity.getStack(i);
+            if (stack.isEmpty()) continue;
 
-                matrices.push();
-                matrices.translate(x, y, z);
-
-                float rotation = (entity.getWorld().getTime() + tickDelta) % 360;
-                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(rotation));
-                matrices.scale(0.35f, 0.35f, 0.35f);
-
-                itemRenderer.renderItem(
-                        stack,
-                        ItemDisplayContext.GROUND,
-                        light,
-                        overlay,
-                        matrices,
-                        vertexConsumers,
-                        entity.getWorld(),
-                        0
-                );
-
-                matrices.pop();
-            }
-        }
-
-        ItemStack result = entity.getResult();
-        if (!result.isEmpty()) {
             matrices.push();
-            matrices.translate(0.5, 1.3 + MathHelper.sin((entity.getWorld().getTime() + tickDelta) / 10f) * 0.05, 0.5);
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((entity.getWorld().getTime() + tickDelta) * 4));
-            matrices.scale(0.5f, 0.5f, 0.5f);
 
-            itemRenderer.renderItem(
-                    result,
-                    ItemDisplayContext.GROUND,
-                    light,
-                    overlay,
-                    matrices,
-                    vertexConsumers,
-                    entity.getWorld(),
-                    0
-            );
+            double x = (i % 3) / 3.0 + 0.166;
+            double z = (i / 3) / 3.0 + 0.166;
+
+            matrices.translate(x, 1.02, z);
+            matrices.scale(0.25f, 0.25f, 0.25f);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((world.getTime() + tickDelta) * 2));
+
+            itemRenderer.renderItem(stack, net.minecraft.item.ItemDisplayContext.GROUND,
+                    light, overlay, matrices, vertexConsumers, world, 0);
 
             matrices.pop();
         }
